@@ -1,0 +1,37 @@
+/**
+ * Vercel Serverless Function — /api/claude
+ *
+ * Proxies requests to the Anthropic API so the API key never ships to the browser.
+ * Set the ANTHROPIC_API_KEY environment variable in Vercel's dashboard
+ * (Settings → Environment Variables) before deploying.
+ */
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed. Use POST." });
+  }
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({
+      error:
+        "Server is missing ANTHROPIC_API_KEY. Add it in Vercel → Settings → Environment Variables.",
+    });
+  }
+
+  try {
+    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify(req.body),
+    });
+
+    const data = await upstream.json();
+    return res.status(upstream.status).json(data);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Upstream request failed." });
+  }
+}
